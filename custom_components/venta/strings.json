@@ -7,14 +7,16 @@
       "cannot_connect": "Failed to connect",
       "cannot_detect_api_version": "Cannot determine API version",
       "unknown": "Unexpected error",
-      "invalid_host": "Enter a valid DNS hostname or IP address"
+      "invalid_host": "Enter a valid DNS hostname or IP address",
+      "invalid_dns_server": "Enter a valid DNS server IP address or leave blank"
     },
     "step": {
       "user": {
         "data": {
           "host": "Host",
           "scan_interval": "Update interval (seconds)",
-          "api_version": "API version (keep auto if unsure)"
+          "api_version": "API version (keep auto if unsure)",
+          "dns_server": "Local DNS server (IP, optional)"
         }
       }
     }
@@ -24,16 +26,18 @@
       "init": {
         "data": {
           "scan_interval": "Update interval (seconds)",
-          "host": "DNS hostname / IP address"
+          "host": "DNS hostname / IP address",
+          "dns_server": "Local DNS server (IP, optional)"
         },
-        "description": "Use a stable hostname to reconnect after IP address changes. The address must identify the same Venta device."
+        "description": "The DNS name is resolved every minute; the integration connects only to the verified IP. If local DNS fails, enter the router IP as the DNS server."
       }
     },
     "error": {
       "invalid_host": "Enter a valid DNS hostname or IP address",
       "cannot_connect": "Cannot connect to the Venta at this address",
       "different_device": "This address identifies a different device, or its identity could not be verified",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "invalid_dns_server": "Enter a valid DNS server IP address or leave blank"
     }
   },
   "entity": {

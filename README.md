@@ -1,28 +1,39 @@
-## DNS hostname support in this fork
+# Venta DNS Auto-Reconnect (HelgeK)
 
-Based on upstream Venta v0.11.9, with support for changing the address of an
-existing configuration entry without removing and recreating the device.
+**Independent Home Assistant integration fork for Venta Wi-Fi devices with automatic DHCP IP recovery and optional direct local DNS lookup.**
+
+Based on [Michsior14/ha-venta](https://github.com/Michsior14/ha-venta).
+This fork retains the existing `venta` integration domain, entity IDs and device
+controls. Do not install both implementations at the same time.
+
+## DNS and automatic IP recovery
 
 1. Install this repository as a custom HACS integration (category Integration).
-   If the upstream Venta repository is already managed by HACS, switch its
-   source to this fork instead of installing two copies of the same domain.
-2. Restart Home Assistant after updating the integration.
-3. Go to Settings → Devices & services → Venta → Configure.
-4. Enter a DNS name (for instance `humidifier-device.fritz.box`) or an IP address.
-   Use only the host, without `http://`, a port, or a path.
-5. Save. The new address is checked using the current API and the stored device
-   identity; the existing entry and entity IDs stay in place. If validation
-   fails, the old configuration is retained.
+   If HACS already manages the upstream integration, switch to this fork instead.
+2. Restart Home Assistant after the update.
+3. Go to Settings → Devices & services → Venta DNS Auto-Reconnect (HelgeK) → Configure.
+4. Enter a DNS name (for instance `humidifier-device.fritz.box`) or a fixed IP.
+   Use only the host, without a scheme, port or path.
+5. Optionally enter the IP address of your local DNS server (e.g. your router).
+   Leave it blank to use the Home Assistant system resolver. If a browser can
+   resolve a local name but Home Assistant cannot, specify the local DNS server.
+6. Save. The resolved IP is checked against the stored Venta device identity.
 
-The hostname is kept as a hostname, not converted to a fixed IP. Reconnection
-depends on the DNS server returning the updated address and normal DNS cache
-expiry. No firmware or appliance control logic has been changed by this fork.
+With a DNS hostname configured, the integration connects only to a numeric IP
+address. It checks DNS every 60 seconds, verifies a changed address against the
+same device identity, saves the new IP and automatically reloads only that
+integration entry. A failed DNS lookup or wrong device identity does not cause
+the saved IP to be replaced or trigger a reload. Explicit fixed IPs do not need
+DNS checks. DNS caching by the router/server can delay recognition of a change.
+The last verified IP is tried on startup if DNS temporarily fails.
+
+No firmware or appliance control logic has been changed by this fork.
 
 ---
 
-# ha-venta: Venta Integration for Home Assistant
+## Original Venta integration: supported devices and features
 
-[![HACS Default](https://img.shields.io/badge/HACS-Default-blue.svg)](https://github.com/hacs/integration)
+
 
 This is a custom integration for [Home Assistant](https://www.home-assistant.io/) allowing control over Venta air treatment devices equipped with a Wi-Fi module. It supports devices communicating via Venta protocols v0, v2, and v3.
 

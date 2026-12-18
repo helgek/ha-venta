@@ -6,6 +6,8 @@ from homeassistant.components.humidifier import (
 
 DOMAIN = "venta"
 CONF_API_DEFINITION_ID = "api_definition_id"
+CONF_DNS_SERVER = "dns_server"
+CONF_RESOLVED_IP = "resolved_ip"
 
 AUTO_API_VERSION = "auto"
 DEFAULT_SCAN_INTERVAL = 10

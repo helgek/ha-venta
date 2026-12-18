@@ -26,6 +26,8 @@ from custom_components.venta.config_flow import (
 from custom_components.venta.const import (
     AUTO_API_VERSION,
     CONF_API_DEFINITION_ID,
+    CONF_DNS_SERVER,
+    CONF_RESOLVED_IP,
     DEFAULT_SCAN_INTERVAL,
 )
 from custom_components.venta.venta import (
@@ -192,11 +194,15 @@ class TestConfigFlow:
         with (
             patch("custom_components.venta.config_flow.async_get_clientsession"),
             patch(
+                "custom_components.venta.config_flow.resolve_addresses",
+                return_value=("192.168.1.100",),
+            ),
+            patch(
                 "custom_components.venta.config_flow.VentaDevice"
             ) as mock_device_class,
         ):
             mock_device = MagicMock()
-            mock_device.host = host
+            mock_device.host = "192.168.1.100"
             mock_device.update_interval = timedelta(seconds=10)
             mock_device.api_definition = mock_api_definition
             mock_device.mac = "00:11:22:33:44:55"
@@ -214,7 +220,10 @@ class TestConfigFlow:
 
             assert result["type"] == FlowResultType.CREATE_ENTRY
             assert result["title"] == host
-            assert result["data"][CONF_HOST] == "192.168.1.100"
+            assert result["data"][CONF_HOST] == host
+            assert mock_device_class.call_args.args[0] == "192.168.1.100"
+            if host != "192.168.1.100":
+                assert result["data"][CONF_RESOLVED_IP] == "192.168.1.100"
             assert result["data"][CONF_MAC] == "00:11:22:33:44:55"
             assert result["data"][CONF_API_DEFINITION_ID] == mock_api_definition.id
 
@@ -416,30 +425,44 @@ class TestOptionsFlow:
         host = "humidifier-device.fritz.box"
         with (
             patch("custom_components.venta.config_flow.async_get_clientsession"),
+            patch(
+                "custom_components.venta.config_flow.resolve_addresses",
+                return_value=("192.168.1.101",),
+            ) as resolve,
             patch("custom_components.venta.config_flow.VentaDevice") as device_class,
         ):
             device = device_class.return_value
             device.init = AsyncMock()
             device.mac = "00:11:22:33:44:55"
             result = await flow.async_step_init(
-                {CONF_HOST: host, CONF_SCAN_INTERVAL: 20}
+                {CONF_HOST: host, CONF_SCAN_INTERVAL: 20, CONF_DNS_SERVER: "192.168.1.1"}
             )
         assert result["type"] == FlowResultType.CREATE_ENTRY
-        assert device_class.call_args.args[0] == host
+        resolve.assert_awaited_once_with(host, "192.168.1.1")
+        assert device_class.call_args.args[0] == "192.168.1.101"
         assert device_class.call_args.args[2] == "configured-api"
         device.init.assert_awaited_once()
         flow.hass.config_entries.async_update_entry.assert_called_once_with(
-            entry, data={**entry.data, CONF_HOST: host}, title=host
+            entry,
+            data={
+                **entry.data,
+                CONF_HOST: host,
+                CONF_DNS_SERVER: "192.168.1.1",
+                CONF_RESOLVED_IP: "192.168.1.101",
+            },
+            title=host,
         )
 
     async def test_custom_title_is_preserved(self):
         flow, entry = self._address_flow("My humidifier")
         host = "humidifier-device.fritz.box"
-        with patch.object(flow, "_validate_changed_host", AsyncMock(return_value=None)):
+        with patch.object(
+            flow, "_validate_changed_host", AsyncMock(return_value=(None, "192.168.1.101"))
+        ):
             result = await flow.async_step_init({CONF_HOST: host})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         flow.hass.config_entries.async_update_entry.assert_called_once_with(
-            entry, data={**entry.data, CONF_HOST: host}
+            entry, data={**entry.data, CONF_HOST: host, CONF_RESOLVED_IP: "192.168.1.101"}
         )
 
     @pytest.mark.parametrize(
@@ -456,6 +479,10 @@ class TestOptionsFlow:
         flow, _ = self._address_flow()
         with (
             patch("custom_components.venta.config_flow.async_get_clientsession"),
+            patch(
+                "custom_components.venta.config_flow.resolve_addresses",
+                return_value=("192.168.1.101",),
+            ),
             patch("custom_components.venta.config_flow.VentaDevice") as device_class,
         ):
             device = device_class.return_value
@@ -489,7 +516,9 @@ class TestOptionsFlow:
     async def test_old_offline_entry_is_reloaded(self):
         flow, entry = self._address_flow()
         entry.state = ConfigEntryState.SETUP_RETRY
-        with patch.object(flow, "_validate_changed_host", AsyncMock(return_value=None)):
+        with patch.object(
+            flow, "_validate_changed_host", AsyncMock(return_value=(None, "192.168.1.101"))
+        ):
             result = await flow.async_step_init({CONF_HOST: "new-device.local"})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         flow.hass.config_entries.async_schedule_reload.assert_called_once_with(

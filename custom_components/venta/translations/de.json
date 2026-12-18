@@ -7,14 +7,16 @@
       "cannot_connect": "Verbindung fehlgeschlagen",
       "cannot_detect_api_version": "Kann API-Version nicht ermitteln",
       "unknown": "Unerwarteter Fehler",
-      "invalid_host": "Gültigen DNS-Namen oder IP-Adresse eingeben"
+      "invalid_host": "Gültigen DNS-Namen oder IP-Adresse eingeben",
+      "invalid_dns_server": "Gültige IP-Adresse des DNS-Servers eingeben oder leer lassen"
     },
     "step": {
       "user": {
         "data": {
           "host": "Hostname / IP-Adresse",
           "scan_interval": "Aktualisierungsintervall (Sekunden)",
-          "api_version": "API-Version (Automatische Erkennung, wenn unsicher)"
+          "api_version": "API-Version (Automatische Erkennung, wenn unsicher)",
+          "dns_server": "Lokaler DNS-Server (IP, optional)"
         }
       }
     }
@@ -24,16 +26,18 @@
       "init": {
         "data": {
           "scan_interval": "Aktualisierungsintervall (Sekunden)",
-          "host": "DNS-Name / IP-Adresse"
+          "host": "DNS-Name / IP-Adresse",
+          "dns_server": "Lokaler DNS-Server (IP, optional)"
         },
-        "description": "Ein stabiler Hostname ermöglicht die Wiederverbindung nach einem IP-Wechsel. Die Adresse muss zum selben Venta-Gerät gehören."
+        "description": "Der DNS-Name wird jede Minute aufgelöst. Die Verbindung erfolgt ausschließlich über die bestätigte IP-Adresse. Bei lokalen DNS-Problemen die IP des Routers als DNS-Server eintragen."
       }
     },
     "error": {
       "invalid_host": "Gültigen DNS-Namen oder IP-Adresse eingeben",
       "cannot_connect": "Keine Verbindung zum Venta unter dieser Adresse",
       "different_device": "Die Adresse gehört zu einem anderen Gerät oder die Identität konnte nicht bestätigt werden",
-      "unknown": "Unerwarteter Fehler"
+      "unknown": "Unerwarteter Fehler",
+      "invalid_dns_server": "Gültige IP-Adresse des DNS-Servers eingeben oder leer lassen"
     }
   },
   "entity": {

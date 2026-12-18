@@ -27,10 +27,18 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import (
     AUTO_API_VERSION,
     CONF_API_DEFINITION_ID,
+    CONF_DNS_SERVER,
+    CONF_RESOLVED_IP,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
-from .host import normalize_host
+from .host import (
+    is_ip_address,
+    normalize_dns_server,
+    normalize_host,
+    resolve_addresses,
+    same_device,
+)
 from .venta import (
     VentaApiDefinition,
     VentaApiVersion,
@@ -45,6 +53,7 @@ _LOGGER = logging.getLogger(__name__)
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST): str,
+        vol.Optional(CONF_DNS_SERVER, default=""): str,
         vol.Required(
             CONF_API_VERSION, default=AUTO_API_VERSION
         ): selector.SelectSelector(
@@ -100,6 +109,14 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data_schema=STEP_USER_DATA_SCHEMA,
                     errors={CONF_HOST: "invalid_host"},
                 )
+            try:
+                dns_server = normalize_dns_server(user_input.get(CONF_DNS_SERVER, ""))
+            except ValueError:
+                return self.async_show_form(
+                    step_id="user",
+                    data_schema=STEP_USER_DATA_SCHEMA,
+                    errors={CONF_DNS_SERVER: "invalid_dns_server"},
+                )
             update_interval = timedelta(
                 seconds=user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
             )
@@ -110,8 +127,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         if user_input[CONF_API_VERSION] != AUTO_API_VERSION
                         else None
                     )
+                    addresses = await resolve_addresses(host, dns_server)
                     device = VentaDevice(
-                        host,
+                        addresses[0],
                         update_interval,
                         None,
                         async_get_clientsession(self.hass),
@@ -121,6 +139,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except (
                 asyncio.TimeoutError,
                 ClientError,
+                OSError,
                 VentaDeviceNotReadyError,
                 JSONDecodeError,
             ) as err:
@@ -134,22 +153,27 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "unknown"
             else:
                 return await self._create_entry(
-                    device.host,
+                    host,
                     device.update_interval,
                     device.api_definition,
                     device.mac,
+                    resolved_ip=addresses[0],
+                    dns_server=dns_server,
                 )
 
         return self.async_show_form(
             step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors
         )
 
-    async def _create_entry(
+    async def _create_entry(  # noqa: PLR0913
         self,
         host: str,
         update_interval: timedelta,
         api_definition: VentaApiDefinition,
         mac: str,
+        *,
+        resolved_ip: str | None = None,
+        dns_server: str = "",
     ) -> FlowResult:
         """Register new entry."""
         if not self.unique_id:
@@ -160,6 +184,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             title=host,
             data={
                 CONF_HOST: host,
+                **({CONF_RESOLVED_IP: resolved_ip} if not is_ip_address(host) else {}),
+                **({CONF_DNS_SERVER: dns_server} if dns_server else {}),
                 CONF_API_VERSION: api_definition.version.value,
                 CONF_API_DEFINITION_ID: api_definition.id,
                 CONF_MAC: mac,
@@ -172,41 +198,43 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     """Handle changes to an existing Venta device without recreating entities."""
 
     async def _validate_changed_host(
-        self, host: str, data: Mapping[str, Any], interval: int
-    ) -> str | None:
-        """Check the new address using the configured API and device identity."""
+        self, host: str, data: Mapping[str, Any], interval: int, dns_server: str
+    ) -> tuple[str | None, str | None]:
+        """Resolve the address and check the existing device's identity."""
         try:
-            async with asyncio.timeout(30):
-                device = VentaDevice(
-                    host,
-                    timedelta(seconds=interval),
-                    data[CONF_API_DEFINITION_ID],
-                    async_get_clientsession(self.hass),
-                )
-                await device.init()
-        except (
-            TimeoutError,
-            ClientError,
-            OSError,
-            VentaDeviceNotReadyError,
-            VentaApiVersionError,
-            JSONDecodeError,
-        ) as err:
-            _LOGGER.debug("Cannot connect to new Venta host %s: %r", host, err)
-            return "cannot_connect"
-        except Exception:  # pylint: disable=broad-except
-            _LOGGER.exception("Unexpected error validating new Venta host")
-            return "unknown"
+            addresses = await resolve_addresses(host, dns_server)
+        except (OSError, TimeoutError) as err:
+            _LOGGER.debug("Cannot resolve Venta host %s: %r", host, err)
+            return "cannot_connect", None
 
-        old_mac = data.get(CONF_MAC)
-        if (
-            not isinstance(old_mac, str)
-            or not old_mac
-            or not isinstance(device.mac, str)
-            or old_mac.casefold() != device.mac.casefold()
-        ):
-            return "different_device"
-        return None
+        error = "cannot_connect"
+        for address in addresses:
+            try:
+                async with asyncio.timeout(10):
+                    device = VentaDevice(
+                        address,
+                        timedelta(seconds=interval),
+                        data[CONF_API_DEFINITION_ID],
+                        async_get_clientsession(self.hass),
+                    )
+                    await device.init()
+            except (
+                TimeoutError,
+                ClientError,
+                OSError,
+                VentaDeviceNotReadyError,
+                VentaApiVersionError,
+                JSONDecodeError,
+            ) as err:
+                _LOGGER.debug("Cannot connect to Venta IP %s: %r", address, err)
+                continue
+            except Exception:  # pylint: disable=broad-except
+                _LOGGER.exception("Unexpected error validating new Venta host")
+                return "unknown", None
+            if same_device(data.get(CONF_MAC), device.mac):
+                return None, address
+            error = "different_device"
+        return error, None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -219,51 +247,31 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 host = normalize_host(user_input.get(CONF_HOST, data[CONF_HOST]))
             except ValueError:
                 errors[CONF_HOST] = "invalid_host"
-            else:
-                interval = user_input.get(
-                    CONF_SCAN_INTERVAL,
-                    data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+            try:
+                dns_server = normalize_dns_server(
+                    user_input.get(CONF_DNS_SERVER, data.get(CONF_DNS_SERVER, ""))
                 )
-                if host != data[CONF_HOST]:
-                    error = await self._validate_changed_host(host, data, interval)
-                    if error:
-                        errors[CONF_HOST] = error
-                if not errors:
-                    updated = {**data, **user_input, CONF_HOST: host}
-                    # Preserve a custom title; update an address-based title only.
-                    if (
-                        host != data[CONF_HOST]
-                        and self.config_entry.title == data[CONF_HOST]
-                    ):
-                        self.hass.config_entries.async_update_entry(
-                            self.config_entry, data=updated, title=host
-                        )
-                    else:
-                        self.hass.config_entries.async_update_entry(
-                            self.config_entry, data=updated
-                        )
-                    # Loaded entries already have the integration's update listener.
-                    # If the old address made setup fail, that listener is absent.
-                    if (
-                        host != data[CONF_HOST]
-                        and self.config_entry.state
-                        in (
-                            config_entries.ConfigEntryState.SETUP_RETRY,
-                            config_entries.ConfigEntryState.SETUP_ERROR,
-                            config_entries.ConfigEntryState.NOT_LOADED,
-                        )
-                        and self.config_entry.disabled_by is None
-                    ):
-                        self.hass.config_entries.async_schedule_reload(
-                            self.config_entry.entry_id
-                        )
-                    return self.async_create_entry(title="", data={})
+            except ValueError:
+                errors[CONF_DNS_SERVER] = "invalid_dns_server"
+            if not errors:
+                return await self._async_save_address(
+                    host, dns_server, data, user_input
+                )
 
+        return self._address_form(data, errors)
+
+    def _address_form(
+        self, data: Mapping[str, Any], errors: dict[str, str]
+    ) -> FlowResult:
+        """Render the address options form."""
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
                     vol.Optional(CONF_HOST, default=data[CONF_HOST]): str,
+                    vol.Optional(
+                        CONF_DNS_SERVER, default=data.get(CONF_DNS_SERVER, "")
+                    ): str,
                     vol.Optional(
                         CONF_SCAN_INTERVAL,
                         default=data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
@@ -272,3 +280,59 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             ),
             errors=errors,
         )
+
+    async def _async_save_address(
+        self,
+        host: str,
+        dns_server: str,
+        data: Mapping[str, Any],
+        user_input: dict[str, Any],
+    ) -> FlowResult:
+        """Save settings, validating changes to the DNS host or server first."""
+        interval = user_input.get(
+            CONF_SCAN_INTERVAL, data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        )
+        changed = (
+            host != data[CONF_HOST]
+            or dns_server != data.get(CONF_DNS_SERVER, "")
+        )
+        updated = {**data, CONF_HOST: host, CONF_SCAN_INTERVAL: interval}
+        if dns_server:
+            updated[CONF_DNS_SERVER] = dns_server
+        else:
+            updated.pop(CONF_DNS_SERVER, None)
+
+        if changed or (
+            not is_ip_address(host) and not data.get(CONF_RESOLVED_IP)
+        ):
+            error, address = await self._validate_changed_host(
+                host, data, interval, dns_server
+            )
+            if error:
+                return self._address_form(data, {CONF_HOST: error})
+            if is_ip_address(host):
+                updated.pop(CONF_RESOLVED_IP, None)
+            else:
+                updated[CONF_RESOLVED_IP] = address
+
+        # Do not recreate the entry or its entities after a DHCP address change.
+        if host != data[CONF_HOST] and self.config_entry.title == data[CONF_HOST]:
+            self.hass.config_entries.async_update_entry(
+                self.config_entry, data=updated, title=host
+            )
+        else:
+            self.hass.config_entries.async_update_entry(
+                self.config_entry, data=updated
+            )
+        if (
+            (changed or updated.get(CONF_RESOLVED_IP) != data.get(CONF_RESOLVED_IP))
+            and self.config_entry.state
+            in (
+                config_entries.ConfigEntryState.SETUP_RETRY,
+                config_entries.ConfigEntryState.SETUP_ERROR,
+                config_entries.ConfigEntryState.NOT_LOADED,
+            )
+            and self.config_entry.disabled_by is None
+        ):
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        return self.async_create_entry(title="", data={})
