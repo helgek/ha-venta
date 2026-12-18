@@ -191,9 +191,7 @@ def _async_start_address_tracker(
                 )
                 return
 
-    unsubscribe = async_track_time_interval(
-        hass, check_address, timedelta(minutes=1)
-    )
+    unsubscribe = async_track_time_interval(hass, check_address, timedelta(minutes=1))
 
     @callback
     def stop() -> None:

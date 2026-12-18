@@ -435,7 +435,11 @@ class TestOptionsFlow:
             device.init = AsyncMock()
             device.mac = "00:11:22:33:44:55"
             result = await flow.async_step_init(
-                {CONF_HOST: host, CONF_SCAN_INTERVAL: 20, CONF_DNS_SERVER: "192.168.1.1"}
+                {
+                    CONF_HOST: host,
+                    CONF_SCAN_INTERVAL: 20,
+                    CONF_DNS_SERVER: "192.168.1.1",
+                }
             )
         assert result["type"] == FlowResultType.CREATE_ENTRY
         resolve.assert_awaited_once_with(host, "192.168.1.1")
@@ -457,12 +461,15 @@ class TestOptionsFlow:
         flow, entry = self._address_flow("My humidifier")
         host = "humidifier-device.fritz.box"
         with patch.object(
-            flow, "_validate_changed_host", AsyncMock(return_value=(None, "192.168.1.101"))
+            flow,
+            "_validate_changed_host",
+            AsyncMock(return_value=(None, "192.168.1.101")),
         ):
             result = await flow.async_step_init({CONF_HOST: host})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         flow.hass.config_entries.async_update_entry.assert_called_once_with(
-            entry, data={**entry.data, CONF_HOST: host, CONF_RESOLVED_IP: "192.168.1.101"}
+            entry,
+            data={**entry.data, CONF_HOST: host, CONF_RESOLVED_IP: "192.168.1.101"},
         )
 
     @pytest.mark.parametrize(
@@ -517,7 +524,9 @@ class TestOptionsFlow:
         flow, entry = self._address_flow()
         entry.state = ConfigEntryState.SETUP_RETRY
         with patch.object(
-            flow, "_validate_changed_host", AsyncMock(return_value=(None, "192.168.1.101"))
+            flow,
+            "_validate_changed_host",
+            AsyncMock(return_value=(None, "192.168.1.101")),
         ):
             result = await flow.async_step_init({CONF_HOST: "new-device.local"})
         assert result["type"] == FlowResultType.CREATE_ENTRY

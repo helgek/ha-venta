@@ -1,3 +1,11 @@
+## 0.11.11 — Venta DNS Auto-Reconnect (HelgeK)
+
+- Separate the DNS hostname from the verified numeric connection IP.
+- Check DNS every minute; validate the same device identity and reload only on IP changes.
+- Allow selecting a local DNS server for router-managed hostnames.
+- Preserve the last verified IP when resolution fails; retain existing entity IDs.
+- Distinguish the fork in HACS, Home Assistant and the documentation.
+
 ## [0.11.9](https://github.com/Michsior14/ha-venta/compare/v0.11.8...v0.11.9) (2026-12-16)
 
 

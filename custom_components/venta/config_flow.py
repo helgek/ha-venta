@@ -292,19 +292,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         interval = user_input.get(
             CONF_SCAN_INTERVAL, data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         )
-        changed = (
-            host != data[CONF_HOST]
-            or dns_server != data.get(CONF_DNS_SERVER, "")
-        )
+        changed = host != data[CONF_HOST] or dns_server != data.get(CONF_DNS_SERVER, "")
         updated = {**data, CONF_HOST: host, CONF_SCAN_INTERVAL: interval}
         if dns_server:
             updated[CONF_DNS_SERVER] = dns_server
         else:
             updated.pop(CONF_DNS_SERVER, None)
 
-        if changed or (
-            not is_ip_address(host) and not data.get(CONF_RESOLVED_IP)
-        ):
+        if changed or (not is_ip_address(host) and not data.get(CONF_RESOLVED_IP)):
             error, address = await self._validate_changed_host(
                 host, data, interval, dns_server
             )
@@ -321,9 +316,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 self.config_entry, data=updated, title=host
             )
         else:
-            self.hass.config_entries.async_update_entry(
-                self.config_entry, data=updated
-            )
+            self.hass.config_entries.async_update_entry(self.config_entry, data=updated)
         if (
             (changed or updated.get(CONF_RESOLVED_IP) != data.get(CONF_RESOLVED_IP))
             and self.config_entry.state

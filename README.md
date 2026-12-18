@@ -104,7 +104,7 @@ View your room's air quality in Home Assistant:
 ## Prerequisites
 
 1.  **Device Setup:** Your Venta device must be successfully set up using the appropriate Venta mobile app (potentially the older "Venta Control" app for non-Tuya devices) and connected to your local Wi-Fi network.
-2.  **Static IP Address (Recommended):** Assign a static IP address or DHCP reservation to your Venta device via your router settings. This prevents connection issues if the device's IP changes. Note down this IP address.
+2.  **Stable address:** Use a DNS hostname with automatic IP tracking, or reserve a fixed IP address on your router. For local DNS names, optionally configure your router as the DNS server.
 
 ## Installation
 
@@ -112,14 +112,14 @@ View your room's air quality in Home Assistant:
 
 1.  Ensure [HACS (Home Assistant Community Store)](https://hacs.xyz/) is installed.
 2.  Navigate to HACS -> Integrations.
-3.  Click the "+ Explore & Download Repositories" button.
-4.  Search for "Venta".
-5.  Select the "Venta" integration and click "Download".
+3.  Open the HACS menu and select **Custom repositories**.
+4.  Add `https://github.com/helgek/ha-venta` in category **Integration**.
+5.  Select **Venta DNS Auto-Reconnect (HelgeK)** and click **Download**. Do not install the upstream repository alongside this fork.
 6.  Restart Home Assistant.
 
 ### Method 2: Manual Installation
 
-1.  Download the latest release (`Source code (zip)`) from the [Releases page](https://github.com/Michsior14/ha-venta/releases). 2.  Unzip the downloaded file.
+1.  Download the latest [fork release](https://github.com/helgek/ha-venta/releases), or the [main branch ZIP](https://github.com/helgek/ha-venta/archive/refs/heads/main.zip). Unzip the downloaded file.
 3.  Locate the `venta` directory inside the unzipped folder (it should contain files like `manifest.json`, `__init__.py`, etc.).
 4.  Copy the entire `venta` directory into your Home Assistant's `<config>/custom_components/` directory. If the `custom_components` directory doesn't exist, create it.
     * Common paths for `<config>`:
@@ -133,8 +133,8 @@ Once installed, the Venta integration can be added via the Home Assistant UI:
 
 1.  Go to **Settings** -> **Devices & Services**.
 2.  Click the **+ ADD INTEGRATION** button.
-3.  Search for "Venta" and select it.
-4.  A configuration dialog will appear. Enter the **IP address** of your Venta device (the one you noted down in Prerequisites).
+3.  Search for **Venta DNS Auto-Reconnect (HelgeK)** and select it.
+4.  Enter the DNS hostname (recommended for changing DHCP addresses) or the fixed IP address. If needed, enter the IP of your local DNS server.
 5.  Click **Submit**.
 
 The integration will attempt to connect to the device and automatically add the corresponding entities to Home Assistant.

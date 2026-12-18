@@ -42,7 +42,9 @@ async def test_system_lookup_returns_numeric_ipv4_first():
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", (OLD_IP, 0)),
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", (OLD_IP, 0)),
     ]
-    with patch.object(asyncio.get_running_loop(), "getaddrinfo", AsyncMock(return_value=results)):
+    with patch.object(
+        asyncio.get_running_loop(), "getaddrinfo", AsyncMock(return_value=results)
+    ):
         assert await resolve_addresses(HOST) == (OLD_IP, "2001:db8::1")
 
 
@@ -108,7 +110,10 @@ async def test_dns_failure_during_startup_preserves_verified_cache():
     hass, entry = make_entry()
     api = make_api(OLD_IP)
     with (
-        patch("custom_components.venta.resolve_addresses", side_effect=OSError("DNS unavailable")),
+        patch(
+            "custom_components.venta.resolve_addresses",
+            side_effect=OSError("DNS unavailable"),
+        ),
         patch("custom_components.venta.venta_api_setup", return_value=api) as setup,
     ):
         assert await _async_setup_dns_api(hass, entry) is api
@@ -120,7 +125,10 @@ async def test_unverified_dns_setup_retries_instead_of_using_wrong_device():
     hass, entry = make_entry(cached=None)
     with (
         patch("custom_components.venta.resolve_addresses", return_value=(NEW_IP,)),
-        patch("custom_components.venta.venta_api_setup", return_value=make_api(NEW_IP, "wrong")),
+        patch(
+            "custom_components.venta.venta_api_setup",
+            return_value=make_api(NEW_IP, "wrong"),
+        ),
         pytest.raises(ConfigEntryNotReady),
     ):
         await _async_setup_dns_api(hass, entry)
@@ -146,7 +154,10 @@ async def test_tracker_only_updates_verified_new_ip(answers, error, mac, should_
             return_value=answers,
             side_effect=error,
         ) as resolve,
-        patch("custom_components.venta.venta_api_setup", return_value=make_api(NEW_IP, mac)) as setup,
+        patch(
+            "custom_components.venta.venta_api_setup",
+            return_value=make_api(NEW_IP, mac),
+        ) as setup,
     ):
         _async_start_address_tracker(hass, entry, OLD_IP)
         assert track.call_args.args[2] == timedelta(minutes=1)

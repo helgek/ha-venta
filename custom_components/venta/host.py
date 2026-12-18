@@ -1,4 +1,4 @@
-"""Validate a stored Venta address without performing DNS resolution."""
+"""Validate and resolve Venta connection addresses."""
 
 from __future__ import annotations
 
@@ -71,9 +71,7 @@ async def resolve_addresses(host: str, dns_server: str = "") -> tuple[str, ...]:
             # than Home Assistant's HTTP resolver or its DNS cache.
             resolver = AsyncResolver(nameservers=[dns_server])
             try:
-                results = await resolver.resolve(
-                    host, family=socket.AF_UNSPEC
-                )
+                results = await resolver.resolve(host, family=socket.AF_UNSPEC)
                 addresses = [result["host"] for result in results]
             finally:
                 await resolver.close()
@@ -88,7 +86,9 @@ async def resolve_addresses(host: str, dns_server: str = "") -> tuple[str, ...]:
     unique = {ipaddress.ip_address(address) for address in addresses}
     if not unique:
         raise OSError(f"No IP addresses returned for {host}")
-    return tuple(str(address) for address in sorted(unique, key=lambda a: (a.version, a)))
+    return tuple(
+        str(address) for address in sorted(unique, key=lambda a: (a.version, a))
+    )
 
 
 def same_device(expected: str | None, actual: str | None) -> bool:
