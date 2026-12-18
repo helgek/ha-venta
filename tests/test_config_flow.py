@@ -174,7 +174,8 @@ class TestConfigFlow:
             assert result["type"] == FlowResultType.FORM
             assert result["errors"]["base"] == "unknown"
 
-    async def test_async_step_user_success(self) -> None:
+    @pytest.mark.parametrize("host", ["192.168.1.100", "humidifier-device.fritz.box"])
+    async def test_async_step_user_success(self, host) -> None:
         """Test successful device configuration."""
         flow = ConfigFlow()
         flow.hass = MagicMock()
@@ -194,7 +195,7 @@ class TestConfigFlow:
             ) as mock_device_class,
         ):
             mock_device = MagicMock()
-            mock_device.host = "192.168.1.100"
+            mock_device.host = host
             mock_device.update_interval = timedelta(seconds=10)
             mock_device.api_definition = mock_api_definition
             mock_device.mac = "00:11:22:33:44:55"
@@ -204,14 +205,14 @@ class TestConfigFlow:
 
             result = await flow.async_step_user(
                 {
-                    CONF_HOST: "192.168.1.100",
+                    CONF_HOST: host,
                     CONF_API_VERSION: AUTO_API_VERSION,
                     CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
                 }
             )
 
             assert result["type"] == FlowResultType.CREATE_ENTRY
-            assert result["title"] == "192.168.1.100"
+            assert result["title"] == host
             assert result["data"][CONF_HOST] == "192.168.1.100"
             assert result["data"][CONF_MAC] == "00:11:22:33:44:55"
             assert result["data"][CONF_API_DEFINITION_ID] == mock_api_definition.id

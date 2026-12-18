@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Mapping
 from datetime import timedelta
 from enum import IntEnum
 from json import JSONDecodeError
@@ -171,7 +172,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     """Handle changes to an existing Venta device without recreating entities."""
 
     async def _validate_changed_host(
-        self, host: str, data: dict[str, Any], interval: int
+        self, host: str, data: Mapping[str, Any], interval: int
     ) -> str | None:
         """Check the new address using the configured API and device identity."""
         try:

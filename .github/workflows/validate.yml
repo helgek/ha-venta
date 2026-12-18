@@ -16,5 +16,8 @@ jobs:
         uses: hacs/action@main
         with:
           category: "integration"
+          # Personal fork, not submission to the HACS default repository list.
+          # Keep code/manifest validation; omit only repository metadata checks.
+          ignore: "issues topics"
       - name: hassfest validation
         uses: home-assistant/actions/hassfest@master
