@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import re
 
+_MAX_HOSTNAME_LENGTH = 253
 _LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
 
@@ -30,7 +31,7 @@ def normalize_host(value: str) -> str:
     name = ascii_host.removesuffix(".")
     labels = name.split(".")
     if (
-        len(name) > 253
+        len(name) > _MAX_HOSTNAME_LENGTH
         or not all(_LABEL.fullmatch(label) for label in labels)
         or (len(labels) > 1 and all(label.isdigit() for label in labels))
     ):
