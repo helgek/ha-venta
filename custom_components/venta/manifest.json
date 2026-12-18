@@ -6,12 +6,12 @@
   ],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/Michsior14/ha-venta",
+  "documentation": "https://github.com/helgek/ha-venta",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/Michsior14/ha-venta/issues",
+  "issue_tracker": "https://github.com/helgek/ha-venta/issues",
   "loggers": [
     "custom_components.venta"
   ],
   "requirements": [],
-  "version": "0.11.9"
+  "version": "0.11.10"
 }

@@ -388,3 +388,91 @@ class TestOptionsFlow:
         flow.hass.config_entries.async_update_entry.assert_called_once_with(
             entry, data={CONF_HOST: "192.168.1.100", CONF_SCAN_INTERVAL: 45}
         )
+
+    def _address_flow(self, title="192.168.1.100"):
+        flow, entry = self._flow()
+        entry.title = title
+        entry.data.update(
+            {
+                CONF_MAC: "00:11:22:33:44:55",
+                CONF_API_DEFINITION_ID: "configured-api",
+                CONF_API_VERSION: 3,
+            }
+        )
+        return flow, entry
+
+    async def test_host_field_is_prefilled(self):
+        flow, _ = self._address_flow()
+        result = await flow.async_step_init()
+        assert result["data_schema"]({})[CONF_HOST] == "192.168.1.100"
+
+    async def test_changed_dns_host_preserves_device(self):
+        flow, entry = self._address_flow()
+        host = "humidifier-device.fritz.box"
+        with (
+            patch("custom_components.venta.config_flow.async_get_clientsession"),
+            patch("custom_components.venta.config_flow.VentaDevice") as device_class,
+        ):
+            device = device_class.return_value
+            device.init = AsyncMock()
+            device.mac = "00:11:22:33:44:55"
+            result = await flow.async_step_init({CONF_HOST: host, CONF_SCAN_INTERVAL: 20})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert device_class.call_args.args[0] == host
+        assert device_class.call_args.args[2] == "configured-api"
+        device.init.assert_awaited_once()
+        flow.hass.config_entries.async_update_entry.assert_called_once_with(
+            entry, data={**entry.data, CONF_HOST: host}, title=host
+        )
+
+    async def test_custom_title_is_preserved(self):
+        flow, entry = self._address_flow("My humidifier")
+        host = "humidifier-device.fritz.box"
+        with patch.object(flow, "_validate_changed_host", AsyncMock(return_value=None)):
+            result = await flow.async_step_init({CONF_HOST: host})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        flow.hass.config_entries.async_update_entry.assert_called_once_with(
+            entry, data={**entry.data, CONF_HOST: host}
+        )
+
+    @pytest.mark.parametrize(
+        ("mac", "side_effect", "message"),
+        [
+            ("00:11:22:33:44:55", TimeoutError(), "cannot_connect"),
+            ("AA:BB:CC:DD:EE:FF", None, "different_device"),
+            (None, None, "different_device"),
+        ],
+    )
+    async def test_failed_address_change_preserves_configuration(
+        self, mac, side_effect, message
+    ):
+        flow, _ = self._address_flow()
+        with (
+            patch("custom_components.venta.config_flow.async_get_clientsession"),
+            patch("custom_components.venta.config_flow.VentaDevice") as device_class,
+        ):
+            device = device_class.return_value
+            device.init = AsyncMock(side_effect=side_effect)
+            device.mac = mac
+            result = await flow.async_step_init({CONF_HOST: "unused-device.local"})
+        assert result["type"] == FlowResultType.FORM
+        assert result["errors"][CONF_HOST] == message
+        flow.hass.config_entries.async_update_entry.assert_not_called()
+
+    async def test_invalid_host_does_not_connect(self):
+        flow, _ = self._address_flow()
+        with patch("custom_components.venta.config_flow.VentaDevice") as device_class:
+            result = await flow.async_step_init({CONF_HOST: "https://device.local/path"})
+        assert result["errors"][CONF_HOST] == "invalid_host"
+        device_class.assert_not_called()
+        flow.hass.config_entries.async_update_entry.assert_not_called()
+
+    async def test_interval_only_does_not_require_connection(self):
+        flow, entry = self._address_flow()
+        with patch("custom_components.venta.config_flow.VentaDevice") as device_class:
+            result = await flow.async_step_init({CONF_SCAN_INTERVAL: 60})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        device_class.assert_not_called()
+        flow.hass.config_entries.async_update_entry.assert_called_once_with(
+            entry, data={**entry.data, CONF_SCAN_INTERVAL: 60}
+        )

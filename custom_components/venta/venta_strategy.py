@@ -49,7 +49,10 @@ class VentaHttpStrategy(VentaProtocolStrategy):
     ) -> None:
         """Venta HTTP strategy constructor."""
         self._host_definition = host_definition
-        self._url = f"http://{host_definition.host}:{host_definition.port}"
+        host = host_definition.host
+        if ":" in host:
+            host = f"[{host}]"
+        self._url = f"http://{host}:{host_definition.port}"
         self._session = session
 
     async def get_status(self, method: str, url: str) -> dict[str, Any] | None:

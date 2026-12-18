@@ -6,7 +6,8 @@
     "error": {
       "cannot_connect": "Failed to connect",
       "cannot_detect_api_version": "Cannot determine API version",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "invalid_host": "Enter a valid DNS hostname or IP address"
     },
     "step": {
       "user": {
@@ -22,9 +23,17 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Update interval (seconds)"
-        }
+          "scan_interval": "Update interval (seconds)",
+          "host": "DNS hostname / IP address"
+        },
+        "description": "Use a stable hostname to reconnect after IP address changes. The address must identify the same Venta device."
       }
+    },
+    "error": {
+      "invalid_host": "Enter a valid DNS hostname or IP address",
+      "cannot_connect": "Cannot connect to the Venta at this address",
+      "different_device": "This address identifies a different device, or its identity could not be verified",
+      "unknown": "Unexpected error"
     }
   },
   "entity": {
@@ -251,10 +260,10 @@
   "selector": {
     "api_version": {
       "options": {
-        "auto": "Auto discovery",
         "0": "v0",
         "2": "V2",
-        "3": "v3"
+        "3": "v3",
+        "auto": "Auto discovery"
       }
     }
   }

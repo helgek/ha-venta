@@ -6,7 +6,8 @@
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
       "cannot_detect_api_version": "Kann API-Version nicht ermitteln",
-      "unknown": "Unerwarteter Fehler"
+      "unknown": "Unerwarteter Fehler",
+      "invalid_host": "Gültigen DNS-Namen oder IP-Adresse eingeben"
     },
     "step": {
       "user": {
@@ -22,9 +23,17 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Aktualisierungsintervall (Sekunden)"
-        }
+          "scan_interval": "Aktualisierungsintervall (Sekunden)",
+          "host": "DNS-Name / IP-Adresse"
+        },
+        "description": "Ein stabiler Hostname ermöglicht die Wiederverbindung nach einem IP-Wechsel. Die Adresse muss zum selben Venta-Gerät gehören."
       }
+    },
+    "error": {
+      "invalid_host": "Gültigen DNS-Namen oder IP-Adresse eingeben",
+      "cannot_connect": "Keine Verbindung zum Venta unter dieser Adresse",
+      "different_device": "Die Adresse gehört zu einem anderen Gerät oder die Identität konnte nicht bestätigt werden",
+      "unknown": "Unerwarteter Fehler"
     }
   },
   "entity": {
@@ -251,10 +260,10 @@
   "selector": {
     "api_version": {
       "options": {
-        "auto": "Automatische Erkennung",
         "0": "v0",
         "2": "V2",
-        "3": "v3"
+        "3": "v3",
+        "auto": "Automatische Erkennung"
       }
     }
   }

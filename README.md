@@ -1,3 +1,25 @@
+## DNS hostname support in this fork
+
+Based on upstream Venta v0.11.9, with support for changing the address of an
+existing configuration entry without removing and recreating the device.
+
+1. Install this repository as a custom HACS integration (category Integration).
+   If the upstream Venta repository is already managed by HACS, switch its
+   source to this fork instead of installing two copies of the same domain.
+2. Restart Home Assistant after updating the integration.
+3. Go to Settings → Devices & services → Venta → Configure.
+4. Enter a DNS name (for instance `humidifier-device.fritz.box`) or an IP address.
+   Use only the host, without `http://`, a port, or a path.
+5. Save. The new address is checked using the current API and the stored device
+   identity; the existing entry and entity IDs stay in place. If validation
+   fails, the old configuration is retained.
+
+The hostname is kept as a hostname, not converted to a fixed IP. Reconnection
+depends on the DNS server returning the updated address and normal DNS cache
+expiry. No firmware or appliance control logic has been changed by this fork.
+
+---
+
 # ha-venta: Venta Integration for Home Assistant
 
 [![HACS Default](https://img.shields.io/badge/HACS-Default-blue.svg)](https://github.com/hacs/integration)

@@ -29,6 +29,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
+from .host import normalize_host
 from .venta import (
     VentaApiDefinition,
     VentaApiVersion,
@@ -90,7 +91,14 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle the initial step."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            host = user_input[CONF_HOST]
+            try:
+                host = normalize_host(user_input[CONF_HOST])
+            except ValueError:
+                return self.async_show_form(
+                    step_id="user",
+                    data_schema=STEP_USER_DATA_SCHEMA,
+                    errors={CONF_HOST: "invalid_host"},
+                )
             update_interval = timedelta(
                 seconds=user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
             )
@@ -160,27 +168,91 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class OptionsFlowHandler(config_entries.OptionsFlow):
-    """Handle a options flow for Venta."""
+    """Handle changes to an existing Venta device without recreating entities."""
+
+    async def _validate_changed_host(
+        self, host: str, data: dict[str, Any], interval: int
+    ) -> str | None:
+        """Check the new address using the configured API and device identity."""
+        try:
+            async with asyncio.timeout(30):
+                device = VentaDevice(
+                    host,
+                    timedelta(seconds=interval),
+                    data[CONF_API_DEFINITION_ID],
+                    async_get_clientsession(self.hass),
+                )
+                await device.init()
+        except (
+            TimeoutError,
+            ClientError,
+            OSError,
+            VentaDeviceNotReadyError,
+            VentaApiVersionError,
+            JSONDecodeError,
+        ) as err:
+            _LOGGER.debug("Cannot connect to new Venta host %s: %r", host, err)
+            return "cannot_connect"
+        except Exception:  # pylint: disable=broad-except
+            _LOGGER.exception("Unexpected error validating new Venta host")
+            return "unknown"
+
+        old_mac = data.get(CONF_MAC)
+        if (
+            not isinstance(old_mac, str)
+            or not old_mac
+            or not isinstance(device.mac, str)
+            or old_mac.casefold() != device.mac.casefold()
+        ):
+            return "different_device"
+        return None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Manage the options."""
+        """Change the host or scan interval in place."""
         data = self.config_entry.data
+        errors: dict[str, str] = {}
         if user_input is not None:
-            self.hass.config_entries.async_update_entry(
-                self.config_entry, data={**data, **user_input}
-            )
-            return self.async_create_entry(title="", data={})
+            try:
+                host = normalize_host(user_input.get(CONF_HOST, data[CONF_HOST]))
+            except ValueError:
+                errors[CONF_HOST] = "invalid_host"
+            else:
+                interval = user_input.get(
+                    CONF_SCAN_INTERVAL,
+                    data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                )
+                if host != data[CONF_HOST]:
+                    error = await self._validate_changed_host(host, data, interval)
+                    if error:
+                        errors[CONF_HOST] = error
+                if not errors:
+                    updated = {**data, **user_input, CONF_HOST: host}
+                    # Preserve a custom title; update an address-based title only.
+                    if (
+                        host != data[CONF_HOST]
+                        and self.config_entry.title == data[CONF_HOST]
+                    ):
+                        self.hass.config_entries.async_update_entry(
+                            self.config_entry, data=updated, title=host
+                        )
+                    else:
+                        self.hass.config_entries.async_update_entry(
+                            self.config_entry, data=updated
+                        )
+                    return self.async_create_entry(title="", data={})
 
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
+                    vol.Optional(CONF_HOST, default=data[CONF_HOST]): str,
                     vol.Optional(
                         CONF_SCAN_INTERVAL,
                         default=data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                     ): vol.All(cv.positive_int, vol.Range(min=1)),
                 }
             ),
+            errors=errors,
         )
