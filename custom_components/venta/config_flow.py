@@ -242,6 +242,21 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                         self.hass.config_entries.async_update_entry(
                             self.config_entry, data=updated
                         )
+                    # Loaded entries already have the integration's update listener.
+                    # If the old address made setup fail, that listener is absent.
+                    if (
+                        host != data[CONF_HOST]
+                        and self.config_entry.state
+                        in (
+                            config_entries.ConfigEntryState.SETUP_RETRY,
+                            config_entries.ConfigEntryState.SETUP_ERROR,
+                            config_entries.ConfigEntryState.NOT_LOADED,
+                        )
+                        and self.config_entry.disabled_by is None
+                    ):
+                        self.hass.config_entries.async_schedule_reload(
+                            self.config_entry.entry_id
+                        )
                     return self.async_create_entry(title="", data={})
 
         return self.async_show_form(

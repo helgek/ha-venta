@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import ClientError
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_API_VERSION,
     CONF_HOST,
@@ -364,6 +365,9 @@ class TestOptionsFlow:
     def _flow(self) -> tuple[OptionsFlowHandler, MagicMock]:
         entry = MagicMock()
         entry.data = {CONF_HOST: "192.168.1.100", CONF_SCAN_INTERVAL: 20}
+        entry.state = ConfigEntryState.LOADED
+        entry.disabled_by = None
+        entry.entry_id = "entry_id"
         flow = OptionsFlowHandler()
         flow.hass = MagicMock()
         flow.handler = "entry_id"
@@ -477,3 +481,11 @@ class TestOptionsFlow:
         flow.hass.config_entries.async_update_entry.assert_called_once_with(
             entry, data={**entry.data, CONF_SCAN_INTERVAL: 60}
         )
+
+    async def test_old_offline_entry_is_reloaded(self):
+        flow, entry = self._address_flow()
+        entry.state = ConfigEntryState.SETUP_RETRY
+        with patch.object(flow, "_validate_changed_host", AsyncMock(return_value=None)):
+            result = await flow.async_step_init({CONF_HOST: "new-device.local"})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        flow.hass.config_entries.async_schedule_reload.assert_called_once_with("entry_id")
